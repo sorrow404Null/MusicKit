@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.ArrowBackIosNew
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +45,11 @@ import com.eclipse.music.kit.components.NavigationItem
 import com.eclipse.music.kit.components.SwitchItem
 import com.eclipse.music.kit.components.ValueItem
 import com.eclipse.music.kit.components.rememberHaptic
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
+import com.eclipse.music.kit.components.GlassBackground
+import com.eclipse.music.kit.components.LiquidGlassSurface
+import com.eclipse.music.kit.components.LyricSourceSheet
 import com.eclipse.music.kit.components.rememberSettingsState
 import com.eclipse.music.kit.utils.AppLanguage
 import com.eclipse.music.kit.utils.data.SettingsRepository
@@ -56,7 +62,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsPage(navController: NavHostController) {
 
-//    var showLyricSheet by remember { mutableStateOf(false) }
+    var showLyricSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -76,9 +82,12 @@ fun SettingsPage(navController: NavHostController) {
         }
     }
 
+    GlassBackground {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.Transparent),
                 title = { Text(stringResource(R.string.text_settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = {
@@ -183,6 +192,7 @@ fun SettingsPage(navController: NavHostController) {
 //                    checked = state.deleteSource,
 //                    isDanger = true,
 //                    onCheckedChange = {
+    }
 //                        haptic(HapticLevel.LIGHT)
 //                        settingsState.value = state.copy(deleteSource = it)
 //                    }
@@ -205,9 +215,8 @@ private fun SettingSection(
             color = MaterialTheme.colorScheme.primary
         )
 
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 1.dp
+        LiquidGlassSurface(
+            cornerRadius = 16.dp
         ) {
             Column(content = content)
         }

@@ -158,6 +158,23 @@ class HomeViewModel(
         scan(inputDir, outputDir, force = true)
     }
 
+    fun updateCustomTags(uriKey: String, title: String, artist: String, album: String) {
+        val state = _scanState.value
+        if (state is ScanState.Done) {
+            val updatedFiles = state.files.map {
+                if (it.uriKey == uriKey) {
+                    it.copy(
+                        customTitle = title.takeIf { it.isNotBlank() },
+                        customArtist = artist.takeIf { it.isNotBlank() },
+                        customAlbum = album.takeIf { it.isNotBlank() }
+                    ).apply { this.file = it.file }
+                } else it
+            }
+            _scanState.value = ScanState.Done(updatedFiles)
+            NcmCache.saveScan(appContext, updatedFiles)
+        }
+    }
+
     fun toggleSelect(uriKey: String) {
         _selectedUris.value =
             _selectedUris.value.toMutableSet().apply {
@@ -182,7 +199,7 @@ class HomeViewModel(
                 .toSet()
     }
 
-    suspend fun startConvert(uris: List<Uri>, outputDir: String) {
+    suspend fun startConvert(uris: List<Uri>, outputDir: String, lyricSourceIndex: Int = 0) {
         val completedCount = AtomicInteger(0)
         _currentIndex.value = 0
         withContext(Dispatchers.Default) {
@@ -191,7 +208,8 @@ class HomeViewModel(
                     val uriString = uri.toString()
                     convertSemaphore.withPermit {
                         convertingUris.add(uriString)
-                        val result = NcmConverter.convert(appContext, uri, outputDir)
+                        val file = (_scanState.value as? ScanState.Done)?.files?.find { it.fileUri == uriString } ?: return@withPermit
+                        val result = NcmConverter.convert(appContext, file, outputDir, lyricSourceIndex)
                         result.onSuccess { outputUri ->
                             val outputFileName =
                                 DocumentFile.fromSingleUri(appContext, outputUri)?.name
@@ -200,7 +218,7 @@ class HomeViewModel(
                                 val updatedFiles = state.files.map {
                                     if (it.fileUri == uriString) {
                                         it.copy(isConverted = true, outputFileName = outputFileName)
-                                            .apply { file = it.file }
+                                            .apply { this.file = it.file }
                                     } else it
                                 }
                                 _scanState.value = ScanState.Done(updatedFiles)

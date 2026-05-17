@@ -357,7 +357,8 @@ fun HomePage(
         LaunchedEffect(Unit) {
             viewModel.startConvert(
                 uris = selectedFiles.map { it.fileUri.toUri() },
-                outputDir = settings.outputDir
+                outputDir = settings.outputDir,
+                lyricSourceIndex = settings.lyricSourceIndex
             )
             toast(context.getString(R.string.text_done))
             delay(800)

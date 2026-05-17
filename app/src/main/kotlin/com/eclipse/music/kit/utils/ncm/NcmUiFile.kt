@@ -10,7 +10,10 @@ data class NcmUiFile(
     val displayName: String,
     val extension: String,
     var isConverted: Boolean = false,
-    var outputFileName: String? = null
+    var outputFileName: String? = null,
+    var customTitle: String? = null,
+    var customArtist: String? = null,
+    var customAlbum: String? = null
 ) {
     @Transient
     var file: DocumentFile? = null
