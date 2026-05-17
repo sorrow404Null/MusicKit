@@ -9,6 +9,7 @@ import com.eclipse.music.kit.utils.AesUtils.aesDecrypt
 import com.eclipse.music.kit.utils.AesUtils.toIntLE
 import com.eclipse.music.kit.utils.ncm.data.MusicLyrics
 import com.eclipse.music.kit.utils.ncm.data.NCMMetadata
+import com.eclipse.music.kit.utils.ncm.data.QQSearchResponse
 import com.kyant.taglib.Picture
 import com.kyant.taglib.TagLib
 import kotlinx.coroutines.Dispatchers
@@ -62,8 +63,9 @@ object NcmConverter {
     private val json = Json { ignoreUnknownKeys = true }
 
     @OptIn(ExperimentalEncodingApi::class)
-    suspend fun convert(context: Context, inputUri: Uri, outputDirUri: String): Result<Uri> =
+    suspend fun convert(context: Context, file: NcmUiFile, outputDirUri: String, lyricSourceIndex: Int = 0): Result<Uri> =
         withContext(Dispatchers.IO) {
+            val inputUri = file.fileUri.toUri()
             runCatching {
                 context.contentResolver.openInputStream(inputUri)?.use { input ->
                     val magic = ByteArray(8).also(input::read)
@@ -95,7 +97,10 @@ object NcmConverter {
                     (crcSize - coverSize).takeIf { it > 0 }?.let { input.skip(it.toLong()) }
 
                     val ext = if (metadata.format == "mp3") "mp3" else "flac"
-                    val name = "${metadata.musicName} - ${metadata.artist.joinToString(", ")}.$ext"
+                    val targetTitle = file.customTitle ?: metadata.musicName
+                    val targetArtist = file.customArtist ?: metadata.artist.joinToString(", ")
+                    val targetAlbum = file.customAlbum ?: metadata.album
+                    val name = "$targetTitle - $targetArtist.$ext"
                     val outDir = DocumentFile.fromTreeUri(context, outputDirUri.toUri())
                         ?: throw Exception("Output error")
 
@@ -133,15 +138,22 @@ object NcmConverter {
                     }
 
                     context.contentResolver.openFileDescriptor(newFile.uri, "rw")?.use { pfd ->
-                        writeTags(pfd, metadata, coverData)
+                        val updatedMeta = NCMMetadata(
+                            musicName = targetTitle,
+                            artist = targetArtist.split(", "),
+                            album = targetAlbum,
+                            musicId = metadata.musicId,
+                            format = metadata.format
+                        )
+                        writeTags(pfd, updatedMeta, coverData, lyricSourceIndex)
                     }
                     newFile.uri
                 } ?: throw Exception("Stream error")
             }
         }
 
-    private fun writeTags(pfd: ParcelFileDescriptor, meta: NCMMetadata, cover: ByteArray?) {
-        val lyrics = fetchLyrics(meta.musicId)
+    private fun writeTags(pfd: ParcelFileDescriptor, meta: NCMMetadata, cover: ByteArray?, lyricSourceIndex: Int) {
+        val lyrics = fetchLyrics(meta.musicId, lyricSourceIndex, meta)
         val metadata = TagLib.getMetadata(pfd.dup().detachFd(), false) ?: return
         val props = HashMap<String, Array<String>>()
         metadata.propertyMap.forEach { (k, v) -> props[k] = v }
@@ -163,7 +175,28 @@ object NcmConverter {
         TagLib.savePropertyMap(pfd.dup().detachFd(), props)
     }
 
-    private fun fetchLyrics(id: Long): String? = runCatching {
+    fun fetchLyrics(id: Long, sourceIndex: Int, meta: NCMMetadata? = null): String? = runCatching {
+        if (sourceIndex == 2 && meta != null) {
+            val query = Uri.encode("${meta.musicName} ${meta.artist.joinToString(" ")}")
+            val searchUrl = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?p=1&n=1&w=$query&format=json"
+            val searchReq = Request.Builder().url(searchUrl).build()
+            val songmid = httpClient.newCall(searchReq).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val body = resp.body?.string() ?: return@use null
+                json.decodeFromString<QQSearchResponse>(body).data.song.list.firstOrNull()?.songmid
+            }
+            if (songmid != null) {
+                val lyricUrl = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=$songmid&format=json&nobase64=1"
+                val lyricReq = Request.Builder().url(lyricUrl).header("Referer", "https://y.qq.com/").build()
+                return httpClient.newCall(lyricReq).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val body = resp.body?.string() ?: return@use null
+                    val lyricMatch = "\"lyric\":\"([^\"]+)\"".toRegex().find(body)
+                    lyricMatch?.groupValues?.get(1)?.replace("\\n", "\n")?.let { String(Base64.decode(it)) }
+                }
+            }
+        }
+
         val url = "https://music.163.com/api/song/media?id=$id"
         httpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
             if (!resp.isSuccessful) return@runCatching null
