@@ -18,10 +18,11 @@ class StorageController(
                 ?.let { DocumentFile.fromTreeUri(context, it) }
                 ?.listFiles()
                 ?.filter { file ->
-                    file.isFile &&
-                            file.name
-                                ?.endsWith(".ncm", ignoreCase = true)
-                            ?: false
+                    file.isFile && (
+                            file.name?.endsWith(".ncm", ignoreCase = true) == true ||
+                            file.name?.endsWith(".mp3", ignoreCase = true) == true ||
+                            file.name?.endsWith(".flac", ignoreCase = true) == true
+                    )
                 }
                 .orEmpty()
 

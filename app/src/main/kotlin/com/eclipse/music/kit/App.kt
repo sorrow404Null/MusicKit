@@ -12,9 +12,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.eclipse.music.kit.navigation.Routes
 import com.eclipse.music.kit.pages.HomePage
 import com.eclipse.music.kit.pages.SettingsPage
+import com.eclipse.music.kit.pages.TagEditorPage
+import com.eclipse.music.kit.pages.PlayerLyricsPage
 import com.eclipse.music.kit.theme.MusicTikTheme
 
 @RequiresApi(Build.VERSION_CODES.R)
@@ -41,6 +45,26 @@ fun MainLayout(navController: NavHostController) {
         }
         composable(Routes.SETTINGS) {
             SettingsPage(navController)
+        }
+        composable(
+            route = Routes.TAG_EDITOR,
+            arguments = listOf(navArgument("fileUri") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val fileUri = backStackEntry.arguments?.getString("fileUri") ?: return@composable
+            TagEditorPage(navController, fileUri)
+        }
+        composable(
+            route = Routes.PLAYER_LYRICS,
+            arguments = listOf(
+                navArgument("fileUri") { type = NavType.StringType },
+                navArgument("title") { type = NavType.StringType },
+                navArgument("artist") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val fileUri = backStackEntry.arguments?.getString("fileUri") ?: return@composable
+            val title = backStackEntry.arguments?.getString("title") ?: "Unknown"
+            val artist = backStackEntry.arguments?.getString("artist") ?: "Unknown"
+            PlayerLyricsPage(navController, fileUri, title, artist)
         }
     }
 

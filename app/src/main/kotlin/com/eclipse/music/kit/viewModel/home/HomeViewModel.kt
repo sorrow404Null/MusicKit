@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.eclipse.music.kit.utils.MiscUtils.extensionOrUnknown
 import com.eclipse.music.kit.utils.MiscUtils.safeDisplayName
 import com.eclipse.music.kit.utils.ncm.NcmCache
+import com.eclipse.music.kit.utils.ncm.FileType
 import com.eclipse.music.kit.utils.ncm.NcmConverter
 import com.eclipse.music.kit.utils.ncm.NcmCoverLoader
 import com.eclipse.music.kit.utils.ncm.NcmUiFile
@@ -117,10 +118,19 @@ class HomeViewModel(
                             }
                         }
 
+                        val extension = doc.extensionOrUnknown()
+                        val type = when (extension.lowercase()) {
+                            "ncm" -> FileType.NCM
+                            "mp3" -> FileType.MP3
+                            "flac" -> FileType.FLAC
+                            else -> FileType.UNKNOWN
+                        }
+
                         NcmUiFile(
                             fileUri = uri,
                             displayName = doc.safeDisplayName(),
-                            extension = doc.extensionOrUnknown(),
+                            extension = extension,
+                            type = type,
                             isConverted = isConverted,
                             outputFileName = outName
                         ).apply { file = doc }
@@ -177,7 +187,7 @@ class HomeViewModel(
     fun selectAll() {
         val files = (_scanState.value as? ScanState.Done)?.files.orEmpty()
         _selectedUris.value =
-            files.filter { !it.isConverted }
+            files.filter { !it.isConverted && it.type == FileType.NCM }
                 .map { it.uriKey }
                 .toSet()
     }
@@ -185,8 +195,14 @@ class HomeViewModel(
     suspend fun startConvert(uris: List<Uri>, outputDir: String) {
         val completedCount = AtomicInteger(0)
         _currentIndex.value = 0
+
+        val files = (_scanState.value as? ScanState.Done)?.files.orEmpty()
+        val ncmUris = uris.filter { uri ->
+            files.find { it.fileUri == uri.toString() }?.type == FileType.NCM
+        }
+
         withContext(Dispatchers.Default) {
-            uris.forEach { uri ->
+            ncmUris.forEach { uri ->
                 launch {
                     val uriString = uri.toString()
                     convertSemaphore.withPermit {

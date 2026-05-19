@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -206,10 +207,12 @@ private fun SettingSection(
         )
 
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 1.dp
+            modifier = Modifier.shadow(8.dp, RoundedCornerShape(24.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f)),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            tonalElevation = 0.dp
         ) {
-            Column(content = content)
+            Column(modifier = Modifier.padding(vertical = 8.dp), content = content)
         }
     }
 }

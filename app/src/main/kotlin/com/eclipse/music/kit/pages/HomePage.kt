@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
 import com.eclipse.music.kit.R
 import com.eclipse.music.kit.components.DetailsBottomSheet
 import com.eclipse.music.kit.components.HapticLevel
@@ -62,6 +64,7 @@ import com.eclipse.music.kit.components.NcmSongItem
 import com.eclipse.music.kit.components.rememberHaptic
 import com.eclipse.music.kit.components.rememberSettingsState
 import com.eclipse.music.kit.navigation.Routes
+import com.eclipse.music.kit.utils.ncm.FileType
 import com.eclipse.music.kit.utils.ncm.ScanState
 import com.eclipse.music.kit.viewModel.home.HomeViewModel
 import com.eclipse.music.kit.viewModel.home.HomeViewModelFactory
@@ -172,9 +175,12 @@ fun HomePage(
             val selectedCount = selectedUris.size
 
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                tonalElevation = 2.dp
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(12.dp, RoundedCornerShape(24.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -294,9 +300,11 @@ fun HomePage(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                shape = RoundedCornerShape(20.dp),
-                tonalElevation = 1.dp
+                    .weight(1f)
+                    .shadow(8.dp, RoundedCornerShape(24.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f)),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 0.dp
             ) {
                 when (val stateScan = scanState) {
 
@@ -328,12 +336,36 @@ fun HomePage(
                                     isCurrent = convertingUris.contains(item.uriKey),
                                     isSelected = isSelected,
                                     isConverted = item.isConverted,
+                                    type = item.type,
                                     onClick = {
                                         if (isConverting) return@NcmSongItem
-                                        if (!isSelected) {
-                                            haptic(HapticLevel.MEDIUM)
+
+                                        if (item.type == FileType.NCM) {
+                                            if (!isSelected) {
+                                                haptic(HapticLevel.MEDIUM)
+                                            }
+                                            viewModel.toggleSelect(item.uriKey)
+                                        } else {
+                                            haptic(HapticLevel.LIGHT)
+                                            var extractedTitle = item.displayName
+                                            var extractedArtist = "Unknown Artist"
+
+                                            runCatching {
+                                                context.contentResolver.openFileDescriptor(item.fileUri.toUri(), "r")?.use { pfd ->
+                                                    com.kyant.taglib.TagLib.getMetadata(pfd.dup().detachFd(), false)?.let { meta ->
+                                                        extractedTitle = meta.propertyMap["TITLE"]?.firstOrNull() ?: item.displayName
+                                                        extractedArtist = meta.propertyMap["ARTIST"]?.firstOrNull() ?: "Unknown Artist"
+                                                    }
+                                                }
+                                            }
+
+                                            navController.navigate(Routes.playerLyrics(item.fileUri, extractedTitle, extractedArtist))
                                         }
-                                        viewModel.toggleSelect(item.uriKey)
+                                    },
+                                    onEditTag = {
+                                        if (item.type != FileType.NCM) {
+                                            navController.navigate(Routes.tagEditor(item.fileUri))
+                                        }
                                     }
                                 )
                             }
