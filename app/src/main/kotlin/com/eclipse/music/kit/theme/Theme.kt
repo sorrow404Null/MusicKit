@@ -17,7 +17,7 @@ fun MusicTikTheme(
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
+    var colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context)
@@ -27,6 +27,13 @@ fun MusicTikTheme(
         darkTheme -> darkColorScheme()
         else -> lightColorScheme()
     }
+
+    // Liquid Glass modifications: Add translucency to surface variants for that glassy look
+    colorScheme = colorScheme.copy(
+        surfaceVariant = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        primaryContainer = colorScheme.primaryContainer.copy(alpha = 0.6f),
+        secondaryContainer = colorScheme.secondaryContainer.copy(alpha = 0.6f)
+    )
 
     MaterialTheme(
         colorScheme = colorScheme,

@@ -7,6 +7,7 @@ import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.eclipse.music.kit.utils.AesUtils.aesDecrypt
 import com.eclipse.music.kit.utils.AesUtils.toIntLE
+import com.eclipse.music.kit.utils.LyricsManager
 import com.eclipse.music.kit.utils.ncm.data.MusicLyrics
 import com.eclipse.music.kit.utils.ncm.data.NCMMetadata
 import com.kyant.taglib.Picture
@@ -141,7 +142,7 @@ object NcmConverter {
         }
 
     private fun writeTags(pfd: ParcelFileDescriptor, meta: NCMMetadata, cover: ByteArray?) {
-        val lyrics = fetchLyrics(meta.musicId)
+        val lyrics = LyricsManager.fetchNetEaseLyricsSync(meta.musicId)
         val metadata = TagLib.getMetadata(pfd.dup().detachFd(), false) ?: return
         val props = HashMap<String, Array<String>>()
         metadata.propertyMap.forEach { (k, v) -> props[k] = v }
@@ -162,16 +163,6 @@ object NcmConverter {
 
         TagLib.savePropertyMap(pfd.dup().detachFd(), props)
     }
-
-    private fun fetchLyrics(id: Long): String? = runCatching {
-        val url = "https://music.163.com/api/song/media?id=$id"
-        httpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
-            if (!resp.isSuccessful) return@runCatching null
-            val body = resp.body?.string() ?: return@runCatching null
-            if (body.contains("nolyric")) return@runCatching null
-            json.decodeFromString<MusicLyrics>(body).lyric.takeIf { it.isNotBlank() }
-        }
-    }.getOrNull()
 
     private fun getImageMimeType(data: ByteArray): String? = when {
         data.size < 4 -> null

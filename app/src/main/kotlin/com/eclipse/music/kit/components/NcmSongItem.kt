@@ -29,6 +29,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.eclipse.music.kit.R
+import com.eclipse.music.kit.utils.ncm.FileType
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.IconButton
 
 @Composable
 fun NcmSongItem(
@@ -38,13 +41,15 @@ fun NcmSongItem(
     isCurrent: Boolean,
     isSelected: Boolean,
     isConverted: Boolean = false,
-    onClick: () -> Unit
+    type: FileType = FileType.UNKNOWN,
+    onClick: () -> Unit,
+    onEditTag: (() -> Unit)? = null
 ) {
     val background = when {
-        isCurrent -> MaterialTheme.colorScheme.primaryContainer
-        isSelected -> MaterialTheme.colorScheme.secondaryContainer
-        isConverted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        else -> MaterialTheme.colorScheme.surface
+        isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
+        isSelected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f)
+        isConverted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
     }
 
     Row(
@@ -100,13 +105,23 @@ fun NcmSongItem(
             )
         }
 
-        if (isSelected) {
+        if (isSelected && type == FileType.NCM) {
             Icon(
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
+        }
+
+        if (type != FileType.NCM && onEditTag != null) {
+            IconButton(onClick = onEditTag) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Edit Tags",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
